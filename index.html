@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="アメリカヤマシギの踊り歩きを眺める3D箱庭。">
+<title>ヤマシギの木陰</title>
+<style>
+  :root {color-scheme: dark; background:#14241f;}
+  body {margin:0; overflow:hidden; background:#14241f; overscroll-behavior:none;}
+  #pyxel-screen { inset:50% auto auto 50% !important; transform:translate(-50%,-50%); width:min(100vw,75vh,432px) !important; height:min(100vh,133.33333vw,576px) !important; width:min(100vw,75svh,432px) !important; height:min(100svh,133.33333vw,576px) !important; margin:0; overflow:hidden; touch-action:none; }
+  #canvas {touch-action:none; image-rendering:pixelated; -webkit-user-select:none; user-select:none;}
+  #boot-error { position:fixed; inset:45% 12px auto; color:#f9e7bf; text-align:center; font:16px system-ui,sans-serif; z-index:10;}
+</style>
+<div id="pyxel-screen" aria-label="ヤマシギの3D箱庭。ドラッグでカメラ回転、鳥をタップで見回し、右下で一時停止。"></div>
+<p id="boot-error" hidden>読み込みに失敗しました。通信状態を確認し、ページを開き直してください。</p>
+<script src="./input.js"></script>
+<script src="https://kitao.dev/pyxel/3.0.4/pyxel.js"></script>
+<script>
+  (async () => {
+    const reply = await fetch('./woodcock.pyxapp?v=fdb9f1692fdd');
+    if (!reply.ok) throw new Error('application missing');
+    const bytes = new Uint8Array(await reply.arrayBuffer());
+    const base64 = btoa(Array.from(bytes, n=>String.fromCharCode(n)).join(''));
+    await launchPyxel({command:'play',name:'woodcock.pyxapp',gamepad:'disabled',base64});
+  })().catch(() => { document.querySelector('#boot-error').hidden=false; });
+</script>
+</html>
