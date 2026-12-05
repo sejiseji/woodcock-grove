@@ -109,7 +109,7 @@
 <script src="https://kitao.dev/pyxel/3.0.4/pyxel.js"></script>
 <script>
   (async () => {
-    const reply = await fetch('./woodcock.pyxapp?v=1294dbbde24c');
+    const reply = await fetch('./woodcock.pyxapp?v=fde9a209c875');
     if (!reply.ok) throw new Error('application missing');
     const bytes = new Uint8Array(await reply.arrayBuffer());
     const base64 = btoa(Array.from(bytes, n=>String.fromCharCode(n)).join(''));
