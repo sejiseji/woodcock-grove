@@ -11,13 +11,105 @@
   #canvas {touch-action:none; image-rendering:pixelated; -webkit-user-select:none; user-select:none;}
   #boot-error { position:fixed; inset:45% 12px auto; color:#f9e7bf; text-align:center; font:16px system-ui,sans-serif; z-index:10;}
 </style>
-<div id="pyxel-screen" aria-label="ヤマシギの3D箱庭。ドラッグでカメラ回転、鳥をタップで見回し、右下で一時停止。"></div>
+<div id="pyxel-screen" aria-label="親鳥と雛2羽がいるヤマシギの3D箱庭。ドラッグでカメラ回転、鳥をタップで見回し、BGMで音楽だけを切り替え、EDGEで白い縁取りを切り替え、右下で一時停止。"></div>
 <p id="boot-error" hidden>読み込みに失敗しました。通信状態を確認し、ページを開き直してください。</p>
+<script id="woodcock-audio">
+(() => {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  let ctx, voice, music, musicGain, wanted=false, offset=0, started=0;
+  const buffers={call:{},bgm:{}};
+
+  const syncMusic = () => {
+    const sample=buffers.bgm.sample;
+    const active=ctx && ctx.state==='running' && sample && wanted && !document.hidden;
+    if (!active && music) {
+      offset=(offset+Math.max(0,ctx.currentTime-started))%sample.duration;
+      const previous=music; music=null;
+      try { previous.stop(); } catch {}
+    }
+    if (!active || music) return;
+    const source=ctx.createBufferSource();
+    source.buffer=sample; source.loop=true;
+    musicGain.gain.cancelScheduledValues(ctx.currentTime);
+    musicGain.gain.setValueAtTime(0,ctx.currentTime);
+    musicGain.gain.linearRampToValueAtTime(.79,ctx.currentTime+.075);
+    source.connect(musicGain);
+    source.onended=() => { source.disconnect(); };
+    started=ctx.currentTime; music=source;
+    source.start(0,offset);
+  };
+  const decode = kind => {
+    const item=buffers[kind];
+    if (!ctx || !item.wav || item.loading || item.sample) return;
+    item.loading=true;
+    ctx.decodeAudioData(item.wav.slice(0), buffer => {
+      item.sample=buffer; item.loading=false; item.wav=null;
+      syncMusic();
+    }, () => { item.loading=false; });
+  };
+  const unlock = () => {
+    if (!Audio) return;
+    try {
+      if (!ctx) {
+        ctx=new Audio();
+        musicGain=ctx.createGain();
+        musicGain.connect(ctx.destination);
+      }
+      if (ctx.state!=='running') {
+        const resumed=ctx.resume();
+        if (resumed && resumed.then) resumed.then(syncMusic,()=>{});
+      }
+      decode('call'); decode('bgm'); syncMusic();
+    } catch {}
+  };
+  for (const type of ['pointerup','touchend','click','keydown']) {
+    document.addEventListener(type,unlock,{capture:true,passive:true});
+  }
+  const load = (kind,encoded) => {
+    buffers[kind].wav=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0)).buffer;
+    decode(kind);
+  };
+  window.woodcockLoadCall = encoded => load('call',encoded);
+  window.woodcockLoadMusic = encoded => load('bgm',encoded);
+  window.woodcockSetMusic = playing => {
+    wanted=playing;
+    syncMusic();
+  };
+  window.woodcockSilence = () => {
+    if (!voice) return;
+    const previous=voice; voice=null;
+    try { previous.stop(); } catch {}
+  };
+  window.woodcockCall = () => {
+    const sample=buffers.call.sample;
+    if (!ctx || !sample || ctx.state!=='running' || document.hidden || voice) return;
+    const source=ctx.createBufferSource();
+    source.buffer=sample;
+    source.connect(ctx.destination);
+    source.onended=() => {
+      if (voice===source) voice=null;
+      source.disconnect();
+    };
+    if (music) {
+      const now=ctx.currentTime,g=musicGain.gain;
+      g.cancelScheduledValues(now); g.setValueAtTime(.79,now);
+      g.linearRampToValueAtTime(.39,now+.035);
+      g.setValueAtTime(.39,now+sample.duration);
+      g.linearRampToValueAtTime(.79,now+sample.duration+.19);
+    }
+    voice=source; source.start();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.woodcockSilence();
+    syncMusic();
+  });
+})();
+</script>
 <script src="./input.js"></script>
 <script src="https://kitao.dev/pyxel/3.0.4/pyxel.js"></script>
 <script>
   (async () => {
-    const reply = await fetch('./woodcock.pyxapp?v=a5ebfec05e23');
+    const reply = await fetch('./woodcock.pyxapp?v=1294dbbde24c');
     if (!reply.ok) throw new Error('application missing');
     const bytes = new Uint8Array(await reply.arrayBuffer());
     const base64 = btoa(Array.from(bytes, n=>String.fromCharCode(n)).join(''));
